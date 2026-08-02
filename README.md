@@ -10,9 +10,9 @@
 - **Strict Verification:** Enforces a mandatory minimum age requirement of **21 years** on both client-side forms and server-side API endpoints.
 - **Health Advisories & Terms:** Built-in Terms & Conditions modal (`#termsOverlay`) containing explicit health warnings, community safety rules, and mandatory checkbox agreements upon registration.
 
-### 2. 📸 Multi-Photo Profile Upload System
-- **Mandatory Photo Threshold:** Requires users to upload **at least 2 photos** (up to a maximum of 5) during account creation and profile updates.
-- **Photo Management:** Set primary display photos, preview uploads in real-time, delete photos with boundary checks, and inspect photos in high-res modal viewer galleries.
+### 2. ⚡ Fast & Anonymous Emoji Avatar Onboarding
+- **Quick Signup:** Create a profile instantly with just your Display Name, Age (21+), Brand, Location, and Bio—no photo uploads required!
+- **Dynamic Avatar Badges:** Automatically generates aesthetic avatar badges and brand indicators for every smoker on Suttinder.
 
 ### 3. 🎯 Rich Profile Personalization & Questionnaire
 - **Personal Details:** Edit Display Name, Age (21+), Favourite Brand, Bio, and Tapri Spot / Location.
