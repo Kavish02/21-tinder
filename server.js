@@ -37,8 +37,8 @@ const upload = multer({
 });
 
 // ── Middleware ──
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'suttinder-secret-key-2026',
@@ -122,8 +122,9 @@ app.post('/api/signup', async (req, res) => {
     photoList.forEach((pUrl, idx) => {
       let finalUrl = pUrl;
       // Handle base64 image strings if provided during signup
-      if (pUrl.startsWith('data:image')) {
-        const base64Data = pUrl.replace(/^data:image\/\w+;base64,/, '');
+      if (pUrl && pUrl.includes('base64,')) {
+        const base64Parts = pUrl.split('base64,');
+        const base64Data = base64Parts.length > 1 ? base64Parts[1] : base64Parts[0];
         const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
         const filepath = path.join(uploadDir, filename);
         fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));
@@ -222,7 +223,9 @@ app.post('/api/upload-photo', requireAuth, upload.single('photo'), (req, res) =>
     if (req.file) {
       photoUrl = `/uploads/${req.file.filename}`;
     } else if (req.body && req.body.photoData) {
-      const base64Data = req.body.photoData.replace(/^data:image\/\w+;base64,/, '');
+      const rawData = req.body.photoData;
+      const base64Parts = rawData.split('base64,');
+      const base64Data = base64Parts.length > 1 ? base64Parts[1] : base64Parts[0];
       const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
       const filepath = path.join(uploadDir, filename);
       fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));

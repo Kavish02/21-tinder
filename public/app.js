@@ -303,9 +303,45 @@ function bindEvents() {
   document.addEventListener('touchend', onDragEnd);
 }
 
-// ══════════════════════════════════
-//  PHOTO STORAGE LOGIC
-// ══════════════════════════════════
+function compressAndResizeImage(file, maxWidth = 1080, quality = 0.85) {
+  return new Promise((resolve) => {
+    if (!file || !file.type.startsWith('image/')) {
+      resolve(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => resolve(null);
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onerror = () => resolve(e.target.result);
+      img.onload = function() {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth || height > maxWidth) {
+          if (width > height) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          } else {
+            width = Math.round((width * maxWidth) / height);
+            height = maxWidth;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressedBase64);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function bindPhotoEvents() {
   // Signup photo slots handling
@@ -321,18 +357,22 @@ function bindPhotoEvents() {
       fileInput.click();
     });
 
-    fileInput.addEventListener('change', e => {
+    fileInput.addEventListener('change', async e => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        signupPhotos[slotIdx] = evt.target.result;
-        img.src = evt.target.result;
-        img.style.display = 'block';
-        removeBtn.style.display = 'grid';
-        placeholder.style.display = 'none';
-      };
-      reader.readAsDataURL(file);
+      placeholder.textContent = '⏳ Loading...';
+      const compressedData = await compressAndResizeImage(file);
+      const finalDataUrl = compressedData || await new Promise(res => {
+        const r = new FileReader();
+        r.onload = ev => res(ev.target.result);
+        r.readAsDataURL(file);
+      });
+      signupPhotos[slotIdx] = finalDataUrl;
+      img.src = finalDataUrl;
+      img.style.display = 'block';
+      removeBtn.style.display = 'grid';
+      placeholder.style.display = 'none';
+      placeholder.textContent = '+ Upload';
     });
 
     removeBtn.addEventListener('click', e => {
@@ -352,7 +392,8 @@ function bindPhotoEvents() {
     profilePhotoInput.addEventListener('change', async e => {
       const file = e.target.files[0];
       if (!file) return;
-      await uploadUserPhoto(file);
+      const compressedData = await compressAndResizeImage(file);
+      await uploadUserPhoto(file, compressedData);
       profilePhotoInput.value = '';
     });
   }
@@ -377,24 +418,30 @@ function bindPhotoEvents() {
   });
 }
 
-async function uploadUserPhoto(file) {
+async function uploadUserPhoto(file, compressedData = null) {
   if (currentUser && currentUser.photos && currentUser.photos.length >= 5) {
     alert('⚠️ Maximum 5 photos allowed on your profile!');
     return;
   }
 
-  const formData = new FormData();
-  formData.append('photo', file);
-
   try {
-    const res = await fetch('/api/upload-photo', {
-      method: 'POST',
-      body: formData
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
-    currentUser = data.user;
-    updateProfile();
+    let data;
+    if (compressedData) {
+      data = await api('/api/upload-photo', 'POST', { photoData: compressedData });
+    } else {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await fetch('/api/upload-photo', {
+        method: 'POST',
+        body: formData
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+    }
+    if (data.user) {
+      currentUser = data.user;
+      updateProfile();
+    }
   } catch (err) {
     alert(err.message || 'Error uploading photo');
   }
