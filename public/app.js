@@ -346,33 +346,50 @@ function compressAndResizeImage(file, maxWidth = 1080, quality = 0.85) {
       resolve(null);
       return;
     }
+
+    const fallback = () => {
+      const reader = new FileReader();
+      reader.onerror = () => resolve(null);
+      reader.onload = function(e) {
+        resolve(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    };
+
     const reader = new FileReader();
-    reader.onerror = () => resolve(null);
+    reader.onerror = fallback;
     reader.onload = function(e) {
       const img = new Image();
-      img.onerror = () => resolve(e.target.result);
+      img.onerror = fallback;
       img.onload = function() {
-        let width = img.width;
-        let height = img.height;
+        try {
+          let width = img.width;
+          let height = img.height;
 
-        if (width > maxWidth || height > maxWidth) {
-          if (width > height) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          } else {
-            width = Math.round((width * maxWidth) / height);
-            height = maxWidth;
+          if (width > maxWidth || height > maxWidth) {
+            if (width > height) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            } else {
+              width = Math.round((width * maxWidth) / height);
+              height = maxWidth;
+            }
           }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(e.target.result);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+          resolve(compressedBase64);
+        } catch (err) {
+          resolve(e.target.result);
         }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
-        resolve(compressedBase64);
       };
       img.src = e.target.result;
     };
@@ -398,7 +415,7 @@ function bindPhotoEvents() {
     });
 
     fileInput.addEventListener('change', async e => {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
       placeholder.textContent = '⏳ Loading...';
       try {
@@ -409,13 +426,14 @@ function bindPhotoEvents() {
           r.onerror = err => rej(err);
           r.readAsDataURL(file);
         });
+        if (!finalDataUrl) throw new Error('No image data received');
         signupPhotos[slotIdx] = finalDataUrl;
         img.src = finalDataUrl;
         img.style.display = 'block';
         removeBtn.style.display = 'grid';
         placeholder.style.display = 'none';
       } catch (err) {
-        alert('⚠️ Failed to load image: ' + (err.message || err));
+        alert('⚠️ Failed to load image on this device. Please try again or use a smaller image.');
       } finally {
         placeholder.textContent = '+ Upload';
       }
@@ -437,11 +455,16 @@ function bindPhotoEvents() {
   const profilePhotoInput = $('profilePhotoInput');
   if (profilePhotoInput) {
     profilePhotoInput.addEventListener('change', async e => {
-      const file = e.target.files[0];
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const compressedData = await compressAndResizeImage(file);
-      await uploadUserPhoto(file, compressedData);
-      profilePhotoInput.value = '';
+      try {
+        const compressedData = await compressAndResizeImage(file);
+        await uploadUserPhoto(file, compressedData);
+      } catch (err) {
+        alert('⚠️ Photo upload failed on this device. Please try again.');
+      } finally {
+        profilePhotoInput.value = '';
+      }
     });
   }
 

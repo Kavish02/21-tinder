@@ -125,9 +125,10 @@
           <div class="input-group">
             <label>Add Profile Photos <span class="mandatory-hint">(Min 2 Required *, Max 5)</span></label>
             <div class="signup-photo-slots" id="signupPhotoSlots">
+              <p style="font-size:0.78rem; color:var(--text-muted); margin:0 0 8px;">On iPhone, tap the box and choose Photo or Camera from the picker.</p>
               <!-- Slot 1 (Required) -->
               <div class="signup-slot required" data-slot="0">
-                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+                <input type="file" class="signup-file-input" accept="image/*" capture="environment" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge required-badge">Photo 1 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 1">
@@ -135,7 +136,7 @@
               </div>
               <!-- Slot 2 (Required) -->
               <div class="signup-slot required" data-slot="1">
-                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+                <input type="file" class="signup-file-input" accept="image/*" capture="environment" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge required-badge">Photo 2 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 2">
@@ -143,7 +144,7 @@
               </div>
               <!-- Slot 3 (Optional) -->
               <div class="signup-slot optional" data-slot="2">
-                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+                <input type="file" class="signup-file-input" accept="image/*" capture="environment" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 3</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 3">
@@ -151,7 +152,7 @@
               </div>
               <!-- Slot 4 (Optional) -->
               <div class="signup-slot optional" data-slot="3">
-                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+                <input type="file" class="signup-file-input" accept="image/*" capture="environment" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 4</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 4">
@@ -159,7 +160,7 @@
               </div>
               <!-- Slot 5 (Optional) -->
               <div class="signup-slot optional" data-slot="4">
-                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
+                <input type="file" class="signup-file-input" accept="image/*" capture="environment" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 5</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 5">
@@ -436,7 +437,7 @@
     </form>
   <!-- ═══ TERMS & CONDITIONS MODAL ═══ -->
   <div class="share-overlay" id="termsOverlay" style="z-index:300; max-height:85vh; overflow-y:auto;">
-    <div style="display:flex; justify-space:between; align-items:center; width:100%; margin-bottom:12px; border-bottom:1px solid var(--glass-border); padding-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:12px; border-bottom:1px solid var(--glass-border); padding-bottom:8px;">
       <h3 style="margin:0;">Terms & Conditions 📜</h3>
       <button class="btn-close-viewer" id="btnCloseTerms" style="width:30px; height:30px; font-size:.8rem;">✕</button>
     </div>
