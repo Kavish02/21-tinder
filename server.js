@@ -96,8 +96,9 @@ function getUserWithPhotos(id) {
   if (!user) return null;
   const photos = queryAll('SELECT id, photo_url, is_primary, created_at FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC, created_at DESC', [id]);
   user.photos = photos;
-  if (!user.photo_url && photos.length > 0) {
-    user.photo_url = photos[0].photo_url;
+  if (photos.length > 0) {
+    const primary = photos.find(p => p.is_primary) || photos[0];
+    user.photo_url = primary.photo_url;
   }
   return user;
 }
@@ -324,8 +325,9 @@ app.get('/api/discover', requireAuth, (req, res) => {
 
   profiles.forEach(p => {
     p.photos = queryAll('SELECT id, photo_url, is_primary FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC, created_at DESC', [p.id]);
-    if (!p.photo_url && p.photos.length > 0) {
-      p.photo_url = p.photos[0].photo_url;
+    if (p.photos.length > 0) {
+      const primary = p.photos.find(ph => ph.is_primary) || p.photos[0];
+      p.photo_url = primary.photo_url;
     }
   });
 
@@ -360,8 +362,12 @@ app.post('/api/swipe', requireAuth, (req, res) => {
         const them = getUserWithPhotos(targetId);
         run('INSERT INTO matches (user1_id, user2_id, brand) VALUES (?, ?, ?)',
           [req.session.userId, targetId, me.brand === them.brand ? me.brand : me.brand + ' × ' + them.brand]);
+        const newMatch = queryOne(
+          'SELECT id FROM matches WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?) ORDER BY id DESC LIMIT 1',
+          [req.session.userId, targetId, targetId, req.session.userId]
+        );
         matched = true;
-        matchData = { profile: them, sameBrand: me.brand === them.brand, brand: me.brand };
+        matchData = { profile: them, sameBrand: me.brand === them.brand, brand: me.brand, matchId: newMatch?.id };
       }
     }
   }

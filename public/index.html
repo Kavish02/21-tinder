@@ -126,45 +126,45 @@
             <label>Add Profile Photos <span class="mandatory-hint">(Min 2 Required *, Max 5)</span></label>
             <div class="signup-photo-slots" id="signupPhotoSlots">
               <!-- Slot 1 (Required) -->
-              <label class="signup-slot required" data-slot="0">
-                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+              <div class="signup-slot required" data-slot="0">
+                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge required-badge">Photo 1 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 1">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </label>
+              </div>
               <!-- Slot 2 (Required) -->
-              <label class="signup-slot required" data-slot="1">
-                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+              <div class="signup-slot required" data-slot="1">
+                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge required-badge">Photo 2 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 2">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </label>
+              </div>
               <!-- Slot 3 (Optional) -->
-              <label class="signup-slot optional" data-slot="2">
-                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+              <div class="signup-slot optional" data-slot="2">
+                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 3</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 3">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </label>
+              </div>
               <!-- Slot 4 (Optional) -->
-              <label class="signup-slot optional" data-slot="3">
-                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+              <div class="signup-slot optional" data-slot="3">
+                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 4</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 4">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </label>
+              </div>
               <!-- Slot 5 (Optional) -->
-              <label class="signup-slot optional" data-slot="4">
-                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+              <div class="signup-slot optional" data-slot="4">
+                <input type="file" class="signup-file-input" accept="image/*" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;">
                 <span class="slot-badge optional-badge">Photo 5</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 5">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </label>
+              </div>
             </div>
             <p class="photo-requirement-tip">⚡ Minimum 2 photos required to create your profile.</p>
           </div>
@@ -350,9 +350,13 @@
     </div>
     <p id="matchMsg">You both smoke the same brand!</p>
     <div class="match-brand" id="matchBrandBadge">🚬 —</div>
-    <div class="match-btns">
-      <button class="btn btn-primary btn-sm" id="btnSendSutti">Share a Sutti 🚬</button>
-      <button class="btn btn-outline btn-sm" id="btnKeepSwiping">Keep Swiping</button>
+    <div class="match-chat-panel" style="margin-top:10px; padding:10px 12px; border:1px solid var(--glass-border); border-radius:14px; background:rgba(255,255,255,0.06);">
+      <p style="margin:0 0 8px; font-size:.9rem; color:var(--text-muted);">Start chatting right away 💬</p>
+      <div class="match-btns" style="margin-top:0; justify-content:center; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="btnStartChat">Open Chat</button>
+        <button class="btn btn-outline btn-sm" id="btnSendSutti">Share a Sutti 🚬</button>
+        <button class="btn btn-outline btn-sm" id="btnKeepSwiping">Keep Swiping</button>
+      </div>
     </div>
   </div>
 
@@ -373,6 +377,10 @@
     <h3>🏆 Brand Leaderboard</h3>
     <p>Most popular brands on Suttinder</p>
     <div class="leaderboard-cards" id="leaderboardCards"></div>
+    <p id="leaderboardTotal" style="margin-top:8px; color:var(--text-muted);"></p>
+    <button class="btn btn-outline btn-sm" id="btnCloseLeaderboard" style="margin-top:12px;">Close</button>
+  </div>
+
   <!-- ═══ EDIT PROFILE MODAL ═══ -->
   <div class="share-overlay" id="editProfileOverlay" style="z-index:220;">
     <div style="display:flex; justify-content:space-between; align-items:center; width:100%; margin-bottom:12px;">

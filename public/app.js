@@ -22,6 +22,8 @@ let currentUser = null;
 let selectedBrand = 'Gold Flake';
 let deck = [];
 let currentCardIndex = 0;
+let latestMatchContext = null;
+let shouldOpenProfileEditor = false;
 let isDragging = false;
 let startX = 0, startY = 0, currentX = 0, currentY = 0;
 let dragCard = null;
@@ -236,6 +238,7 @@ function bindEvents() {
         photos: validPhotos
       });
       currentUser = data.user;
+      shouldOpenProfileEditor = true;
       enterApp();
     } catch (e) {
       err.textContent = e.message;
@@ -259,14 +262,43 @@ function bindEvents() {
   });
 
   // Match modal
-  $('btnKeepSwiping').addEventListener('click', () => $('matchOverlay').classList.remove('show'));
-  $('btnSendSutti').addEventListener('click', () => {
+  $('btnKeepSwiping')?.addEventListener('click', () => $('matchOverlay').classList.remove('show'));
+  $('btnStartChat')?.addEventListener('click', async () => {
+    $('matchOverlay').classList.remove('show');
+    if (!latestMatchContext) return;
+
+    const matchData = latestMatchContext.matchData || {};
+    const chatMatch = {
+      match_id: matchData.matchId || matchData.match_id,
+      match_name: latestMatchContext.profile.name,
+      match_age: latestMatchContext.profile.age,
+      match_brand: latestMatchContext.profile.brand,
+      match_location: latestMatchContext.profile.location,
+      match_photo_url: (latestMatchContext.profile.photos || []).find(p => p.is_primary)?.photo_url || latestMatchContext.profile.photo_url
+    };
+
+    if (!chatMatch.match_id) {
+      try {
+        const data = await api('/api/matches');
+        const latest = (data.matches || []).sort((a, b) => new Date(b.matched_at || 0) - new Date(a.matched_at || 0))[0];
+        if (latest) {
+          openChatModal(latest);
+          return;
+        }
+      } catch {}
+    }
+
+    if (chatMatch.match_id) {
+      openChatModal(chatMatch);
+    }
+  });
+  $('btnSendSutti')?.addEventListener('click', () => {
     $('matchOverlay').classList.remove('show');
     $('shareOverlay').classList.add('show');
   });
 
   // Share modal
-  $('btnCloseShare').addEventListener('click', () => $('shareOverlay').classList.remove('show'));
+  $('btnCloseShare')?.addEventListener('click', () => $('shareOverlay').classList.remove('show'));
   document.querySelectorAll('.share-option').forEach(opt => {
     opt.addEventListener('click', () => {
       const type = opt.dataset.share;
@@ -283,12 +315,12 @@ function bindEvents() {
   });
 
   // Leaderboard
-  $('btnFilter').addEventListener('click', showLeaderboard);
-  $('btnCloseLeaderboard').addEventListener('click', () => $('leaderboardOverlay').classList.remove('show'));
-  $('btnGoMatches').addEventListener('click', () => { loadMatches(); showScreen('matches'); });
+  $('btnFilter')?.addEventListener('click', showLeaderboard);
+  $('btnCloseLeaderboard')?.addEventListener('click', () => $('leaderboardOverlay').classList.remove('show'));
+  $('btnGoMatches')?.addEventListener('click', () => { loadMatches(); showScreen('matches'); });
 
   // Logout
-  $('btnLogout').addEventListener('click', async () => {
+  $('btnLogout')?.addEventListener('click', async () => {
     if (confirm('Logout?')) {
       await api('/api/logout', 'POST');
       currentUser = null;
@@ -357,22 +389,36 @@ function bindPhotoEvents() {
     const img = slot.querySelector('.slot-img');
     const removeBtn = slot.querySelector('.slot-remove-btn');
 
+    // Click slot to trigger hidden file input
+    slot.addEventListener('click', e => {
+      if (e.target.classList.contains('slot-remove-btn') || e.target.closest('.slot-remove-btn')) {
+        return;
+      }
+      fileInput.click();
+    });
+
     fileInput.addEventListener('change', async e => {
       const file = e.target.files[0];
       if (!file) return;
       placeholder.textContent = '⏳ Loading...';
-      const compressedData = await compressAndResizeImage(file);
-      const finalDataUrl = compressedData || await new Promise(res => {
-        const r = new FileReader();
-        r.onload = ev => res(ev.target.result);
-        r.readAsDataURL(file);
-      });
-      signupPhotos[slotIdx] = finalDataUrl;
-      img.src = finalDataUrl;
-      img.style.display = 'block';
-      removeBtn.style.display = 'grid';
-      placeholder.style.display = 'none';
-      placeholder.textContent = '+ Upload';
+      try {
+        const compressedData = await compressAndResizeImage(file);
+        const finalDataUrl = compressedData || await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = ev => res(ev.target.result);
+          r.onerror = err => rej(err);
+          r.readAsDataURL(file);
+        });
+        signupPhotos[slotIdx] = finalDataUrl;
+        img.src = finalDataUrl;
+        img.style.display = 'block';
+        removeBtn.style.display = 'grid';
+        placeholder.style.display = 'none';
+      } catch (err) {
+        alert('⚠️ Failed to load image: ' + (err.message || err));
+      } finally {
+        placeholder.textContent = '+ Upload';
+      }
     });
 
     removeBtn.addEventListener('click', e => {
@@ -572,6 +618,14 @@ async function enterApp() {
   updateProfile();
   loadStats();
   loadDeck();
+
+  if (shouldOpenProfileEditor) {
+    shouldOpenProfileEditor = false;
+    setTimeout(() => {
+      showScreen('profile');
+      openEditProfileModal();
+    }, 250);
+  }
 }
 
 // ══════════════════════════════════
@@ -609,12 +663,15 @@ function renderCards() {
     
     // Photo or Emoji fallback
     let photoHtml = '';
-    const hasPhoto = p.photo_url || (p.photos && p.photos.length > 0);
+    const photos = p.photos || [];
+    const primaryPhoto = photos.find(ph => ph.is_primary);
+    const displayUrl = (primaryPhoto && primaryPhoto.photo_url) || p.photo_url || (photos[0] && photos[0].photo_url);
+    const hasPhoto = !!displayUrl;
+
     if (hasPhoto) {
-      const displayUrl = p.photo_url || p.photos[0].photo_url;
-      const photoCount = (p.photos && p.photos.length) || 1;
+      const photoCount = photos.length || 1;
       photoHtml = `
-        <div class="card-photo-wrap">
+        <div class="card-photo-wrap" style="cursor: pointer;">
           <img src="${displayUrl}" alt="${p.name}">
           <div class="view-photos-badge">📸 ${photoCount} photo${photoCount > 1 ? 's' : ''}</div>
         </div>
@@ -642,16 +699,15 @@ function renderCards() {
       <div class="stamp share-stamp">SHARE 🚬</div>
     `;
 
-    // Click card photo to view full resolution photos in modal
+    // Click card photo wrapper to view full resolution photos in modal
     if (hasPhoto) {
-      const img = card.querySelector('.card-photo-wrap img');
-      const badge = card.querySelector('.view-photos-badge');
-      const openViewerHandler = (evt) => {
-        evt.stopPropagation();
-        openPhotoViewer(p, 0);
-      };
-      img?.addEventListener('click', openViewerHandler);
-      badge?.addEventListener('click', openViewerHandler);
+      const photoWrap = card.querySelector('.card-photo-wrap');
+      if (photoWrap) {
+        photoWrap.addEventListener('click', (evt) => {
+          evt.stopPropagation();
+          openPhotoViewer(p, 0);
+        });
+      }
     }
 
     if (i > 0) {
@@ -717,6 +773,7 @@ async function doSwipe(dir) {
   try {
     const data = await api('/api/swipe', 'POST', { targetId: profile.id, action });
     if (data.matched) {
+      latestMatchContext = { profile, matchData: data.matchData };
       setTimeout(() => showMatchModal(profile, data.matchData), 450);
     }
   } catch { /* ignore */ }
@@ -729,11 +786,15 @@ async function doSwipe(dir) {
 // ══════════════════════════════════
 
 function showMatchModal(profile, matchData) {
+  latestMatchContext = { profile, matchData };
   const youAvatarContainer = $('matchYouAvatar');
   const themAvatarContainer = $('matchThemAvatar');
 
-  youAvatarContainer.innerHTML = getAvatarHtml(currentUser.name, currentUser.photo_url);
-  themAvatarContainer.innerHTML = getAvatarHtml(profile.name, profile.photo_url);
+  const mePhoto = (currentUser && currentUser.photos && currentUser.photos.find(p => p.is_primary)?.photo_url) || (currentUser && currentUser.photo_url);
+  const themPhoto = (profile && profile.photos && profile.photos.find(p => p.is_primary)?.photo_url) || (profile && profile.photo_url);
+
+  youAvatarContainer.innerHTML = getAvatarHtml(currentUser.name, mePhoto);
+  themAvatarContainer.innerHTML = getAvatarHtml(profile.name, themPhoto);
 
   const same = matchData && matchData.sameBrand;
   $('matchMsg').textContent = same
@@ -874,8 +935,10 @@ function updateProfile() {
   }
   
   // Set profile avatar (uploaded photo or avatar emoji)
+  const primaryPhoto = (currentUser.photos && currentUser.photos.find(p => p.is_primary)) || (currentUser.photos && currentUser.photos[0]);
+  const displayUrl = (primaryPhoto && primaryPhoto.photo_url) || currentUser.photo_url;
   const avatarElem = $('profileAvatar');
-  avatarElem.innerHTML = getAvatarHtml(currentUser.name, currentUser.photo_url);
+  avatarElem.innerHTML = getAvatarHtml(currentUser.name, displayUrl);
 
   renderProfilePhotos();
 }
