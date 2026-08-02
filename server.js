@@ -10,10 +10,27 @@ const { initDB, getDB, save } = require('./database');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Ensure upload directory exists
+// Ensure upload directories exist
 const uploadDir = path.join(__dirname, 'public', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+const rootUploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+if (!fs.existsSync(rootUploadDir)) fs.mkdirSync(rootUploadDir, { recursive: true });
+
+// Helper to save base64 image data to disk
+function saveBase64Image(base64Str) {
+  if (!base64Str) return '';
+  if (!base64Str.includes('base64,')) return base64Str;
+  try {
+    const parts = base64Str.split('base64,');
+    const cleanBase64 = parts[1].replace(/\s/g, '');
+    const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
+    const filepath = path.join(uploadDir, filename);
+    fs.writeFileSync(filepath, Buffer.from(cleanBase64, 'base64'));
+    return `/uploads/${filename}`;
+  } catch (err) {
+    console.error('Error saving base64 image:', err);
+    return '';
+  }
 }
 
 // Multer storage setup
@@ -26,12 +43,12 @@ const storage = multer.diskStorage({
 });
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  limits: { fileSize: 15 * 1024 * 1024 }, // 15MB limit
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    if (file.mimetype && file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed!'), false);
+      cb(null, true);
     }
   }
 });
@@ -120,18 +137,9 @@ app.post('/api/signup', async (req, res) => {
     run('INSERT INTO users (id, username, email, password, name, age, brand, bio, photo_url, location, hobbies, looking_for) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [id, username.toLowerCase(), email.toLowerCase(), hashedPassword, name, userAge, brand || 'Gold Flake', bio || '', primaryPhoto, userLoc, userHobbies, userLookingFor]);
 
-    // Insert all uploaded photos
+    // Insert all uploaded photos to database and disk
     photoList.forEach((pUrl, idx) => {
-      let finalUrl = pUrl;
-      // Handle base64 image strings if provided during signup
-      if (pUrl && pUrl.includes('base64,')) {
-        const base64Parts = pUrl.split('base64,');
-        const base64Data = base64Parts.length > 1 ? base64Parts[1] : base64Parts[0];
-        const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
-        const filepath = path.join(uploadDir, filename);
-        fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));
-        finalUrl = `/uploads/${filename}`;
-      }
+      const finalUrl = saveBase64Image(pUrl);
       const photoId = uuidv4();
       run('INSERT INTO user_photos (id, user_id, photo_url, is_primary) VALUES (?, ?, ?, ?)',
         [photoId, id, finalUrl, idx === 0 ? 1 : 0]);
@@ -225,13 +233,7 @@ app.post('/api/upload-photo', requireAuth, upload.single('photo'), (req, res) =>
     if (req.file) {
       photoUrl = `/uploads/${req.file.filename}`;
     } else if (req.body && req.body.photoData) {
-      const rawData = req.body.photoData;
-      const base64Parts = rawData.split('base64,');
-      const base64Data = base64Parts.length > 1 ? base64Parts[1] : base64Parts[0];
-      const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
-      const filepath = path.join(uploadDir, filename);
-      fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));
-      photoUrl = `/uploads/${filename}`;
+      photoUrl = saveBase64Image(req.body.photoData);
     } else {
       return res.status(400).json({ error: 'No image file provided' });
     }

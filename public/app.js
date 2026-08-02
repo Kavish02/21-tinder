@@ -357,8 +357,10 @@ function bindPhotoEvents() {
     const img = slot.querySelector('.slot-img');
     const removeBtn = slot.querySelector('.slot-remove-btn');
 
+    fileInput.addEventListener('click', e => e.stopPropagation());
+
     slot.addEventListener('click', e => {
-      if (e.target === removeBtn) return;
+      if (e.target === removeBtn || e.target === fileInput) return;
       fileInput.click();
     });
 
