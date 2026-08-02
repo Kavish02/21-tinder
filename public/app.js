@@ -1,6 +1,6 @@
 /* ══════════════════════════════════════════════════
    SUTTINDER — Match on your cigarette brand
-   Full-stack version with auth + real API
+   Full-stack version with auth, photo storage & photo matching
    ══════════════════════════════════════════════════ */
 
 const BRANDS = [
@@ -26,6 +26,14 @@ let isDragging = false;
 let startX = 0, startY = 0, currentX = 0, currentY = 0;
 let dragCard = null;
 
+// Photo state
+let signupPhotos = [null, null, null, null, null];
+let viewerProfile = null;
+let viewerPhotoIndex = 0;
+
+// Chat state
+let activeChatMatch = null;
+
 const $ = id => document.getElementById(id);
 const screens = document.querySelectorAll('.screen');
 
@@ -44,6 +52,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   createSmoke();
   renderBrandGrid();
   bindEvents();
+  bindPhotoEvents();
+  bindChatEvents();
+  bindEditProfileEvents();
+  
   // Check if already logged in
   try {
     const data = await api('/api/me');
@@ -97,13 +109,16 @@ function getBrandEmoji(brand) {
   return (BRANDS.find(x => x.name === brand) || {}).emoji || '🚬';
 }
 
-function getAvatar(name) {
+function getAvatarHtml(name, photoUrl, extraClass = '') {
+  if (photoUrl) {
+    return `<img src="${photoUrl}" alt="${name}" class="${extraClass}">`;
+  }
   const idx = name ? name.charCodeAt(0) % AVATARS.length : 0;
   return AVATARS[idx];
 }
 
 // ══════════════════════════════════
-//  AUTH
+//  AUTH & EVENTS
 // ══════════════════════════════════
 
 function bindEvents() {
@@ -116,6 +131,17 @@ function bindEvents() {
   $('signupBack').addEventListener('click', () => showScreen('splash'));
   $('loginToSignup').addEventListener('click', e => { e.preventDefault(); showScreen('signup'); });
   $('signupToLogin').addEventListener('click', e => { e.preventDefault(); showScreen('login'); });
+
+  // Terms & Conditions modal handlers
+  const openTermsModal = e => { e.preventDefault(); $('termsOverlay').classList.add('show'); };
+  $('linkTermsSignup')?.addEventListener('click', openTermsModal);
+  $('linkTermsSplash')?.addEventListener('click', openTermsModal);
+  $('btnCloseTerms')?.addEventListener('click', () => $('termsOverlay').classList.remove('show'));
+  $('btnAcceptTerms')?.addEventListener('click', () => {
+    const chk = $('signupTerms');
+    if (chk) chk.checked = true;
+    $('termsOverlay').classList.remove('show');
+  });
 
   // Password toggles
   document.querySelectorAll('.pass-toggle').forEach(btn => {
@@ -161,6 +187,34 @@ function bindEvents() {
     const err = $('signupError');
     const btn = $('signupBtn');
     err.textContent = '';
+
+    // Validate mandatory age 21+
+    const ageVal = parseInt($('signupAge').value);
+    if (isNaN(ageVal) || ageVal < 21) {
+      err.textContent = '⚠️ You must be at least 21 years old to register!';
+      err.classList.add('show');
+      setTimeout(() => err.classList.remove('show'), 2000);
+      return;
+    }
+
+    // Validate Terms & Conditions agreement
+    const termsChecked = $('signupTerms')?.checked;
+    if (!termsChecked) {
+      err.textContent = '⚠️ You must agree to the Terms & Conditions!';
+      err.classList.add('show');
+      setTimeout(() => err.classList.remove('show'), 2000);
+      return;
+    }
+
+    // Validate minimum 2 photos uploaded
+    const validPhotos = signupPhotos.filter(p => !!p);
+    if (validPhotos.length < 2) {
+      err.textContent = '⚠️ Minimum 2 profile photos are required!';
+      err.classList.add('show');
+      setTimeout(() => err.classList.remove('show'), 2000);
+      return;
+    }
+
     btn.disabled = true;
     btn.querySelector('.btn-text').style.display = 'none';
     btn.querySelector('.btn-loader').style.display = 'inline-block';
@@ -174,6 +228,10 @@ function bindEvents() {
         password: $('signupPass').value,
         brand: selectedBrand,
         bio: $('signupBio').value.trim(),
+        location: $('signupLocation')?.value.trim() || 'Connaught Place, Delhi',
+        hobbies: $('signupHobbies')?.value.trim() || 'Music 🎵, Coffee ☕, Travel ✈️',
+        looking_for: $('signupLookingFor')?.value || 'Smoke & Chai Buddy ☕🚬',
+        photos: validPhotos
       });
       currentUser = data.user;
       enterApp();
@@ -246,6 +304,218 @@ function bindEvents() {
 }
 
 // ══════════════════════════════════
+//  PHOTO STORAGE LOGIC
+// ══════════════════════════════════
+
+function bindPhotoEvents() {
+  // Signup photo slots handling
+  document.querySelectorAll('.signup-slot').forEach(slot => {
+    const slotIdx = parseInt(slot.dataset.slot);
+    const fileInput = slot.querySelector('.signup-file-input');
+    const placeholder = slot.querySelector('.slot-placeholder');
+    const img = slot.querySelector('.slot-img');
+    const removeBtn = slot.querySelector('.slot-remove-btn');
+
+    slot.addEventListener('click', e => {
+      if (e.target === removeBtn) return;
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        signupPhotos[slotIdx] = evt.target.result;
+        img.src = evt.target.result;
+        img.style.display = 'block';
+        removeBtn.style.display = 'grid';
+        placeholder.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removeBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      signupPhotos[slotIdx] = null;
+      fileInput.value = '';
+      img.src = '';
+      img.style.display = 'none';
+      removeBtn.style.display = 'none';
+      placeholder.style.display = 'block';
+    });
+  });
+
+  // Profile photo upload
+  const profilePhotoInput = $('profilePhotoInput');
+  if (profilePhotoInput) {
+    profilePhotoInput.addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      await uploadUserPhoto(file);
+      profilePhotoInput.value = '';
+    });
+  }
+
+  // Photo viewer controls
+  $('btnClosePhotoViewer')?.addEventListener('click', closePhotoViewer);
+  $('btnPrevPhoto')?.addEventListener('click', () => navigatePhoto(-1));
+  $('btnNextPhoto')?.addEventListener('click', () => navigatePhoto(1));
+
+  // Photo viewer action buttons (swipe right on like, swipe left on pass)
+  $('btnViewerNope')?.addEventListener('click', () => {
+    closePhotoViewer();
+    triggerSwipe('left');
+  });
+  $('btnViewerLike')?.addEventListener('click', () => {
+    closePhotoViewer();
+    triggerSwipe('right');
+  });
+  $('btnViewerShare')?.addEventListener('click', () => {
+    closePhotoViewer();
+    triggerSwipe('up');
+  });
+}
+
+async function uploadUserPhoto(file) {
+  if (currentUser && currentUser.photos && currentUser.photos.length >= 5) {
+    alert('⚠️ Maximum 5 photos allowed on your profile!');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('photo', file);
+
+  try {
+    const res = await fetch('/api/upload-photo', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    currentUser = data.user;
+    updateProfile();
+  } catch (err) {
+    alert(err.message || 'Error uploading photo');
+  }
+}
+
+function renderProfilePhotos() {
+  const gallery = $('profilePhotoGallery');
+  if (!gallery) return;
+  gallery.innerHTML = '';
+
+  const photos = (currentUser && currentUser.photos) || [];
+
+  photos.forEach(photo => {
+    const card = document.createElement('div');
+    card.className = 'photo-card';
+
+    card.innerHTML = `
+      <img src="${photo.photo_url}" alt="User Photo">
+      ${photo.is_primary ? '<span class="primary-badge">Primary</span>' : ''}
+      <button class="btn-delete-photo" title="Delete photo">✕</button>
+    `;
+
+    // Click image to set primary photo
+    card.querySelector('img').addEventListener('click', async () => {
+      if (photo.is_primary) return;
+      try {
+        const data = await api(`/api/photos/${photo.id}/set-primary`, 'POST');
+        currentUser = data.user;
+        updateProfile();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    // Click delete photo button
+    card.querySelector('.btn-delete-photo').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (photos.length <= 2) {
+        alert('⚠️ Minimum 2 photos are required on your profile!');
+        return;
+      }
+      if (!confirm('Delete this photo?')) return;
+      try {
+        const data = await api(`/api/photos/${photo.id}`, 'DELETE');
+        currentUser = data.user;
+        updateProfile();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    gallery.appendChild(card);
+  });
+
+  // Show "Add Photo" card if fewer than 5 photos
+  if (photos.length < 5) {
+    const addCard = document.createElement('div');
+    addCard.className = 'photo-card add-photo-card';
+    addCard.innerHTML = `<span class="plus-icon">+</span><span>Add Photo (${photos.length}/5)</span>`;
+    addCard.addEventListener('click', () => $('profilePhotoInput').click());
+    gallery.appendChild(addCard);
+  }
+}
+
+// ══════════════════════════════════
+//  PHOTO VIEWER MODAL
+// ══════════════════════════════════
+
+function openPhotoViewer(profile, index = 0) {
+  if (!profile) return;
+  viewerProfile = profile;
+  
+  // Combine photo_url and photos array
+  let photoList = profile.photos || [];
+  if (photoList.length === 0 && profile.photo_url) {
+    photoList = [{ photo_url: profile.photo_url }];
+  }
+  if (photoList.length === 0) return;
+
+  viewerPhotoIndex = Math.max(0, Math.min(index, photoList.length - 1));
+  updatePhotoViewerUI();
+  $('photoViewerOverlay').classList.add('show');
+}
+
+function updatePhotoViewerUI() {
+  if (!viewerProfile) return;
+  let photoList = viewerProfile.photos || [];
+  if (photoList.length === 0 && viewerProfile.photo_url) {
+    photoList = [{ photo_url: viewerProfile.photo_url }];
+  }
+
+  const currentPhoto = photoList[viewerPhotoIndex];
+  $('photoViewerName').textContent = `${viewerProfile.name}, ${viewerProfile.age}`;
+  $('photoViewerCounter').textContent = `${viewerPhotoIndex + 1} / ${photoList.length}`;
+  $('photoViewerImg').src = currentPhoto.photo_url;
+  $('photoViewerBrand').textContent = `${getBrandEmoji(viewerProfile.brand)} ${viewerProfile.brand}`;
+  $('photoViewerBio').textContent = viewerProfile.bio || 'Just vibing 🚬';
+
+  // Toggle prev/next nav buttons
+  $('btnPrevPhoto').style.display = photoList.length > 1 ? 'grid' : 'none';
+  $('btnNextPhoto').style.display = photoList.length > 1 ? 'grid' : 'none';
+}
+
+function navigatePhoto(direction) {
+  if (!viewerProfile) return;
+  let photoList = viewerProfile.photos || [];
+  if (photoList.length === 0 && viewerProfile.photo_url) {
+    photoList = [{ photo_url: viewerProfile.photo_url }];
+  }
+  if (photoList.length <= 1) return;
+
+  viewerPhotoIndex = (viewerPhotoIndex + direction + photoList.length) % photoList.length;
+  updatePhotoViewerUI();
+}
+
+function closePhotoViewer() {
+  $('photoViewerOverlay').classList.remove('show');
+  viewerProfile = null;
+}
+
+// ══════════════════════════════════
 //  APP ENTRY
 // ══════════════════════════════════
 
@@ -288,20 +558,53 @@ function renderCards() {
 
     const matchPct = p.brand === currentUser.brand ? 90 + Math.floor(Math.random() * 10) : 25 + Math.floor(Math.random() * 45);
     const pctClass = matchPct >= 85 ? 'high' : matchPct >= 55 ? 'med' : 'low';
-    const avatar = getAvatar(p.name);
+    
+    // Photo or Emoji fallback
+    let photoHtml = '';
+    const hasPhoto = p.photo_url || (p.photos && p.photos.length > 0);
+    if (hasPhoto) {
+      const displayUrl = p.photo_url || p.photos[0].photo_url;
+      const photoCount = (p.photos && p.photos.length) || 1;
+      photoHtml = `
+        <div class="card-photo-wrap">
+          <img src="${displayUrl}" alt="${p.name}">
+          <div class="view-photos-badge">📸 ${photoCount} photo${photoCount > 1 ? 's' : ''}</div>
+        </div>
+      `;
+    } else {
+      const avatar = getAvatarHtml(p.name);
+      photoHtml = `<div class="card-photo">${avatar}</div>`;
+    }
 
     card.innerHTML = `
       <div class="match-pct ${pctClass}">${matchPct}% match</div>
-      <div class="card-photo">${avatar}</div>
+      ${photoHtml}
       <div class="card-info">
         <div class="card-name">${p.name} <span class="card-age">${p.age}</span></div>
         <div class="card-brand">${getBrandEmoji(p.brand)} ${p.brand}</div>
-        <div class="card-bio">${p.bio || 'Just vibing 🚬'}</div>
+        <div class="card-location-badge">📍 ${p.location || 'Connaught Place, Delhi'}</div>
+        <div class="card-bio" style="margin-top:4px;">${p.bio || 'Just vibing 🚬'}</div>
+        <div class="card-tags-row" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;">
+          <span style="font-size:0.72rem; background:rgba(255,255,255,0.18); backdrop-filter:blur(4px); padding:2px 7px; border-radius:10px;">🎨 ${p.hobbies || 'Music 🎵, Coffee ☕'}</span>
+          <span style="font-size:0.72rem; background:rgba(255,107,0,0.3); backdrop-filter:blur(4px); padding:2px 7px; border-radius:10px; border:1px solid rgba(255,107,0,0.4);">🎯 ${p.looking_for || 'Smoke & Chai Buddy ☕🚬'}</span>
+        </div>
       </div>
       <div class="stamp like-stamp">LIKE</div>
       <div class="stamp nope-stamp">NOPE</div>
       <div class="stamp share-stamp">SHARE 🚬</div>
     `;
+
+    // Click card photo to view full resolution photos in modal
+    if (hasPhoto) {
+      const img = card.querySelector('.card-photo-wrap img');
+      const badge = card.querySelector('.view-photos-badge');
+      const openViewerHandler = (evt) => {
+        evt.stopPropagation();
+        openPhotoViewer(p, 0);
+      };
+      img?.addEventListener('click', openViewerHandler);
+      badge?.addEventListener('click', openViewerHandler);
+    }
 
     if (i > 0) {
       card.style.transform = `scale(${1 - i * 0.05}) translateY(${i * 10}px)`;
@@ -378,8 +681,12 @@ async function doSwipe(dir) {
 // ══════════════════════════════════
 
 function showMatchModal(profile, matchData) {
-  $('matchYouAvatar').textContent = getAvatar(currentUser.name);
-  $('matchThemAvatar').textContent = getAvatar(profile.name);
+  const youAvatarContainer = $('matchYouAvatar');
+  const themAvatarContainer = $('matchThemAvatar');
+
+  youAvatarContainer.innerHTML = getAvatarHtml(currentUser.name, currentUser.photo_url);
+  themAvatarContainer.innerHTML = getAvatarHtml(profile.name, profile.photo_url);
+
   const same = matchData && matchData.sameBrand;
   $('matchMsg').textContent = same
     ? `You both smoke ${profile.brand}! 🔥`
@@ -411,17 +718,91 @@ function renderMatchesList(matches) {
   matches.forEach(m => {
     const item = document.createElement('div');
     item.className = 'match-item';
+    const avatarHtml = getAvatarHtml(m.match_name, m.match_photo_url);
     item.innerHTML = `
-      <div class="match-item-avatar">${getAvatar(m.match_name)}</div>
+      <div class="match-item-avatar">${avatarHtml}</div>
       <div class="match-detail">
-        <h4>${m.match_name}, ${m.match_age}</h4>
-        <p>${m.match_bio || 'Just vibing 🚬'}</p>
+        <h4>${m.match_name}, ${m.match_age} <span class="match-loc">📍 ${m.match_location || 'Delhi'}</span></h4>
+        <div class="match-last-msg">${m.last_message || 'Click to chat 💬'}</div>
       </div>
       <span class="match-badge">🚬 ${m.match_brand}</span>
     `;
-    item.addEventListener('click', () => $('shareOverlay').classList.add('show'));
+    item.addEventListener('click', () => {
+      openChatModal(m);
+    });
     list.appendChild(item);
   });
+}
+
+// ══════════════════════════════════
+//  CHAT & MESSAGING MODAL
+// ══════════════════════════════════
+
+function bindChatEvents() {
+  $('btnCloseChat')?.addEventListener('click', closeChatModal);
+  $('chatForm')?.addEventListener('submit', sendChatMessage);
+}
+
+function openChatModal(match) {
+  activeChatMatch = match;
+  $('chatName').textContent = `${match.match_name}, ${match.match_age}`;
+  $('chatSub').textContent = `🚬 ${match.match_brand} • 📍 ${match.match_location || 'Delhi'}`;
+  $('chatAvatar').innerHTML = getAvatarHtml(match.match_name, match.match_photo_url);
+  $('chatOverlay').classList.add('show');
+  loadChatMessages(match.match_id);
+}
+
+function closeChatModal() {
+  activeChatMatch = null;
+  $('chatOverlay').classList.remove('show');
+  loadMatches();
+}
+
+async function loadChatMessages(matchId) {
+  const container = $('chatMessages');
+  container.innerHTML = `
+    <div class="chat-welcome">
+      <span class="chat-welcome-icon">💬</span>
+      <p>Say hi or invite them for a smoke break! ☕🚬</p>
+    </div>
+  `;
+
+  try {
+    const data = await api(`/api/matches/${matchId}/messages`);
+    if (data.messages && data.messages.length > 0) {
+      container.innerHTML = '';
+      data.messages.forEach(msg => {
+        const isMe = msg.sender_id === currentUser.id;
+        const bubble = document.createElement('div');
+        bubble.className = `chat-bubble ${isMe ? 'sent' : 'received'}`;
+        const timeStr = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        bubble.innerHTML = `${msg.text}<span class="chat-time">${timeStr}</span>`;
+        container.appendChild(bubble);
+      });
+      container.scrollTop = container.scrollHeight;
+    }
+  } catch (err) {
+    console.error('Error loading chat messages:', err);
+  }
+}
+
+async function sendChatMessage(e) {
+  e.preventDefault();
+  if (!activeChatMatch) return;
+  const input = $('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+
+  try {
+    const data = await api(`/api/matches/${activeChatMatch.match_id}/messages`, 'POST', { text });
+    if (data.success) {
+      loadChatMessages(activeChatMatch.match_id);
+    }
+  } catch (err) {
+    alert(err.message || 'Failed to send message');
+  }
 }
 
 // ══════════════════════════════════
@@ -434,7 +815,21 @@ function updateProfile() {
   $('profileBrand').textContent = `🚬 ${currentUser.brand} smoker`;
   $('profileBio').textContent = currentUser.bio || 'No bio yet';
   $('profileFavBrand').textContent = `${getBrandEmoji(currentUser.brand)} ${currentUser.brand}`;
-  $('profileAvatar').textContent = getAvatar(currentUser.name);
+  if ($('profileLocation')) {
+    $('profileLocation').textContent = `📍 ${currentUser.location || 'Connaught Place, Delhi'}`;
+  }
+  if ($('profileHobbies')) {
+    $('profileHobbies').textContent = `🎨 ${currentUser.hobbies || 'Music 🎵, Coffee ☕, Travel ✈️'}`;
+  }
+  if ($('profileLookingFor')) {
+    $('profileLookingFor').textContent = `🎯 ${currentUser.looking_for || 'Smoke & Chai Buddy ☕🚬'}`;
+  }
+  
+  // Set profile avatar (uploaded photo or avatar emoji)
+  const avatarElem = $('profileAvatar');
+  avatarElem.innerHTML = getAvatarHtml(currentUser.name, currentUser.photo_url);
+
+  renderProfilePhotos();
 }
 
 async function loadStats() {
@@ -472,4 +867,76 @@ async function showLeaderboard() {
     $('leaderboardTotal').textContent = `${data.totalUsers} total smokers on Suttinder`;
     $('leaderboardOverlay').classList.add('show');
   } catch { /* ignore */ }
+}
+
+// ══════════════════════════════════
+//  EDIT PROFILE MODAL
+// ══════════════════════════════════
+
+function bindEditProfileEvents() {
+  $('btnOpenEditProfile')?.addEventListener('click', openEditProfileModal);
+  $('btnCloseEditProfile')?.addEventListener('click', closeEditProfileModal);
+  $('editProfileForm')?.addEventListener('submit', saveProfileChanges);
+}
+
+function openEditProfileModal() {
+  if (!currentUser) return;
+  $('editName').value = currentUser.name || '';
+  $('editAge').value = currentUser.age || 21;
+  $('editBrand').value = currentUser.brand || 'Gold Flake';
+  $('editBio').value = currentUser.bio || '';
+  $('editLocation').value = currentUser.location || 'Connaught Place, Delhi';
+  if ($('editHobbies')) $('editHobbies').value = currentUser.hobbies || 'Music 🎵, Coffee ☕, Travel ✈️';
+  if ($('editLookingFor')) $('editLookingFor').value = currentUser.looking_for || 'Smoke & Chai Buddy ☕🚬';
+  $('editProfileError').textContent = '';
+  $('editProfileError').classList.remove('show');
+  $('editProfileOverlay').classList.add('show');
+}
+
+function closeEditProfileModal() {
+  $('editProfileOverlay').classList.remove('show');
+}
+
+async function saveProfileChanges(e) {
+  e.preventDefault();
+  const err = $('editProfileError');
+  err.textContent = '';
+
+  const name = $('editName').value.trim();
+  const age = parseInt($('editAge').value);
+  const brand = $('editBrand').value;
+  const bio = $('editBio').value.trim();
+  const location = $('editLocation').value.trim();
+  const hobbies = $('editHobbies') ? $('editHobbies').value.trim() : 'Music 🎵, Coffee ☕, Travel ✈️';
+  const looking_for = $('editLookingFor') ? $('editLookingFor').value : 'Smoke & Chai Buddy ☕🚬';
+
+  if (!name) {
+    err.textContent = '⚠️ Display Name is required!';
+    err.classList.add('show');
+    return;
+  }
+
+  if (isNaN(age) || age < 21) {
+    err.textContent = '⚠️ Minimum age requirement is 21!';
+    err.classList.add('show');
+    return;
+  }
+
+  const btn = $('btnSaveProfile');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  try {
+    const data = await api('/api/profile', 'PUT', { name, age, brand, bio, location, hobbies, looking_for });
+    currentUser = data.user;
+    selectedBrand = currentUser.brand;
+    updateProfile();
+    closeEditProfileModal();
+  } catch (ex) {
+    err.textContent = ex.message || 'Failed to update profile';
+    err.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Changes';
+  }
 }

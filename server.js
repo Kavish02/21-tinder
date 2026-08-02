@@ -3,13 +3,42 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
 const { initDB, getDB, save } = require('./database');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Ensure upload directory exists
+const uploadDir = path.join(__dirname, 'public', 'uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// Multer storage setup
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    cb(null, `photo-${Date.now()}-${uuidv4().slice(0, 8)}${ext}`);
+  }
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed!'), false);
+    }
+  }
+});
+
 // ── Middleware ──
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
   secret: process.env.SESSION_SECRET || 'suttinder-secret-key-2026',
@@ -43,26 +72,76 @@ function run(sql, params = []) {
   save();
 }
 
+function getUserWithPhotos(id) {
+  const user = queryOne('SELECT id, username, email, name, age, brand, bio, photo_url, location, hobbies, looking_for FROM users WHERE id = ?', [id]);
+  if (!user) return null;
+  const photos = queryAll('SELECT id, photo_url, is_primary, created_at FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC, created_at DESC', [id]);
+  user.photos = photos;
+  if (!user.photo_url && photos.length > 0) {
+    user.photo_url = photos[0].photo_url;
+  }
+  return user;
+}
+
 // ══════════════════════════════════
 //  AUTH
 // ══════════════════════════════════
 
 app.post('/api/signup', async (req, res) => {
   try {
-    const { username, email, password, name, age, brand, bio } = req.body;
+    const { username, email, password, name, age, brand, bio, photo_url, photos, location, hobbies, looking_for } = req.body;
     if (!username || !email || !password || !name) return res.status(400).json({ error: 'All fields are required' });
     if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    
+    // Mandatory age validation (21+)
+    const userAge = parseInt(age);
+    if (isNaN(userAge) || userAge < 21) {
+      return res.status(400).json({ error: '⚠️ You must be at least 21 years old to register on Suttinder!' });
+    }
+
+    // Enforce minimum 2 photos requirement
+    const photoList = (photos && Array.isArray(photos)) ? photos.filter(p => !!p) : (photo_url ? [photo_url] : []);
+    if (photoList.length < 2) {
+      return res.status(400).json({ error: 'Minimum 2 photos are required to create a profile!' });
+    }
 
     const existing = queryOne('SELECT id FROM users WHERE username = ? OR email = ?', [username.toLowerCase(), email.toLowerCase()]);
     if (existing) return res.status(409).json({ error: 'Username or email already taken' });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const id = uuidv4();
-    run('INSERT INTO users (id, username, email, password, name, age, brand, bio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, username.toLowerCase(), email.toLowerCase(), hashedPassword, name, age || 21, brand || 'Gold Flake', bio || '']);
+    const primaryPhoto = photoList[0] || '';
+    const userLoc = location || 'Connaught Place, Delhi';
+    const userHobbies = hobbies || 'Music 🎵, Coffee ☕, Travel ✈️';
+    const userLookingFor = looking_for || 'Smoke & Chai Buddy ☕🚬';
+
+    run('INSERT INTO users (id, username, email, password, name, age, brand, bio, photo_url, location, hobbies, looking_for) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, username.toLowerCase(), email.toLowerCase(), hashedPassword, name, userAge, brand || 'Gold Flake', bio || '', primaryPhoto, userLoc, userHobbies, userLookingFor]);
+
+    // Insert all uploaded photos
+    photoList.forEach((pUrl, idx) => {
+      let finalUrl = pUrl;
+      // Handle base64 image strings if provided during signup
+      if (pUrl.startsWith('data:image')) {
+        const base64Data = pUrl.replace(/^data:image\/\w+;base64,/, '');
+        const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
+        const filepath = path.join(uploadDir, filename);
+        fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));
+        finalUrl = `/uploads/${filename}`;
+      }
+      const photoId = uuidv4();
+      run('INSERT INTO user_photos (id, user_id, photo_url, is_primary) VALUES (?, ?, ?, ?)',
+        [photoId, id, finalUrl, idx === 0 ? 1 : 0]);
+    });
+
+    // Ensure user photo_url is set to the first photo's final URL
+    const savedPhotos = queryAll('SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC', [id]);
+    if (savedPhotos.length > 0) {
+      run('UPDATE users SET photo_url = ? WHERE id = ?', [savedPhotos[0].photo_url, id]);
+    }
 
     req.session.userId = id;
-    const user = queryOne('SELECT id, username, email, name, age, brand, bio FROM users WHERE id = ?', [id]);
+    const user = getUserWithPhotos(id);
     res.json({ success: true, user });
   } catch (err) {
     console.error('Signup error:', err);
@@ -82,8 +161,8 @@ app.post('/api/login', async (req, res) => {
     if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
 
     req.session.userId = user.id;
-    const { password: _, ...safeUser } = user;
-    res.json({ success: true, user: safeUser });
+    const fullUser = getUserWithPhotos(user.id);
+    res.json({ success: true, user: fullUser });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Server error' });
@@ -96,16 +175,132 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/me', requireAuth, (req, res) => {
-  const user = queryOne('SELECT id, username, email, name, age, brand, bio FROM users WHERE id = ?', [req.session.userId]);
+  const user = getUserWithPhotos(req.session.userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json({ user });
 });
 
 app.put('/api/profile', requireAuth, (req, res) => {
-  const { name, age, brand, bio } = req.body;
-  run('UPDATE users SET name = ?, age = ?, brand = ?, bio = ? WHERE id = ?', [name, age, brand, bio, req.session.userId]);
-  const user = queryOne('SELECT id, username, email, name, age, brand, bio FROM users WHERE id = ?', [req.session.userId]);
+  const { name, age, brand, bio, photo_url, location, hobbies, looking_for } = req.body;
+  const userAge = parseInt(age);
+  if (age !== undefined && (isNaN(userAge) || userAge < 21)) {
+    return res.status(400).json({ error: '⚠️ Minimum age requirement is 21!' });
+  }
+
+  const currentUserData = queryOne('SELECT * FROM users WHERE id = ?', [req.session.userId]);
+  const newName = name !== undefined ? name : currentUserData.name;
+  const newAge = !isNaN(userAge) ? userAge : currentUserData.age;
+  const newBrand = brand !== undefined ? brand : currentUserData.brand;
+  const newBio = bio !== undefined ? bio : currentUserData.bio;
+  const loc = location !== undefined ? location : (currentUserData.location || 'Connaught Place, Delhi');
+  const newHobbies = hobbies !== undefined ? hobbies : (currentUserData.hobbies || 'Music 🎵, Coffee ☕, Travel ✈️');
+  const newLookingFor = looking_for !== undefined ? looking_for : (currentUserData.looking_for || 'Smoke & Chai Buddy ☕🚬');
+
+  run('UPDATE users SET name = ?, age = ?, brand = ?, bio = ?, location = ?, hobbies = ?, looking_for = ? WHERE id = ?',
+    [newName, newAge, newBrand, newBio, loc, newHobbies, newLookingFor, req.session.userId]);
+  if (photo_url !== undefined) {
+    run('UPDATE users SET photo_url = ? WHERE id = ?', [photo_url, req.session.userId]);
+  }
+  const user = getUserWithPhotos(req.session.userId);
   res.json({ success: true, user });
+});
+
+// ══════════════════════════════════
+//  PHOTO STORAGE & UPLOAD
+// ══════════════════════════════════
+
+app.post('/api/upload-photo', requireAuth, upload.single('photo'), (req, res) => {
+  try {
+    const userId = req.session.userId;
+    const existingPhotos = queryAll('SELECT id FROM user_photos WHERE user_id = ?', [userId]);
+
+    if (existingPhotos.length >= 6) {
+      return res.status(400).json({ error: 'Maximum 6 photos allowed on profile!' });
+    }
+
+    let photoUrl = '';
+    if (req.file) {
+      photoUrl = `/uploads/${req.file.filename}`;
+    } else if (req.body && req.body.photoData) {
+      const base64Data = req.body.photoData.replace(/^data:image\/\w+;base64,/, '');
+      const filename = `photo-${Date.now()}-${uuidv4().slice(0, 8)}.jpg`;
+      const filepath = path.join(uploadDir, filename);
+      fs.writeFileSync(filepath, Buffer.from(base64Data, 'base64'));
+      photoUrl = `/uploads/${filename}`;
+    } else {
+      return res.status(400).json({ error: 'No image file provided' });
+    }
+
+    const photoId = uuidv4();
+    const isPrimary = existingPhotos.length === 0 ? 1 : 0;
+
+    run('INSERT INTO user_photos (id, user_id, photo_url, is_primary) VALUES (?, ?, ?, ?)',
+      [photoId, userId, photoUrl, isPrimary]);
+
+    if (isPrimary || !queryOne('SELECT photo_url FROM users WHERE id = ?', [userId])?.photo_url) {
+      run('UPDATE users SET photo_url = ? WHERE id = ?', [photoUrl, userId]);
+    }
+
+    const user = getUserWithPhotos(userId);
+    res.json({ success: true, photoUrl, photoId, user });
+  } catch (err) {
+    console.error('Photo upload error:', err);
+    res.status(500).json({ error: 'Failed to upload photo' });
+  }
+});
+
+app.post('/api/photos/:id/set-primary', requireAuth, (req, res) => {
+  const photoId = req.params.id;
+  const userId = req.session.userId;
+
+  const photo = queryOne('SELECT * FROM user_photos WHERE id = ? AND user_id = ?', [photoId, userId]);
+  if (!photo) return res.status(404).json({ error: 'Photo not found' });
+
+  run('UPDATE user_photos SET is_primary = 0 WHERE user_id = ?', [userId]);
+  run('UPDATE user_photos SET is_primary = 1 WHERE id = ?', [photoId]);
+  run('UPDATE users SET photo_url = ? WHERE id = ?', [photo.photo_url, userId]);
+
+  const user = getUserWithPhotos(userId);
+  res.json({ success: true, user });
+});
+
+app.delete('/api/photos/:id', requireAuth, (req, res) => {
+  const photoId = req.params.id;
+  const userId = req.session.userId;
+
+  const existingPhotos = queryAll('SELECT id FROM user_photos WHERE user_id = ?', [userId]);
+  if (existingPhotos.length <= 2) {
+    return res.status(400).json({ error: 'Minimum 2 photos are required on your profile!' });
+  }
+
+  const photo = queryOne('SELECT * FROM user_photos WHERE id = ? AND user_id = ?', [photoId, userId]);
+  if (!photo) return res.status(404).json({ error: 'Photo not found' });
+
+  if (photo.photo_url.startsWith('/uploads/')) {
+    const filename = photo.photo_url.replace('/uploads/', '');
+    const filepath = path.join(uploadDir, filename);
+    if (fs.existsSync(filepath)) {
+      try { fs.unlinkSync(filepath); } catch {}
+    }
+  }
+
+  run('DELETE FROM user_photos WHERE id = ?', [photoId]);
+
+  const remaining = queryAll('SELECT * FROM user_photos WHERE user_id = ? ORDER BY created_at DESC', [userId]);
+  if (remaining.length > 0) {
+    run('UPDATE user_photos SET is_primary = 1 WHERE id = ?', [remaining[0].id]);
+    run('UPDATE users SET photo_url = ? WHERE id = ?', [remaining[0].photo_url, userId]);
+  } else {
+    run("UPDATE users SET photo_url = '' WHERE id = ?", [userId]);
+  }
+
+  const user = getUserWithPhotos(userId);
+  res.json({ success: true, user });
+});
+
+app.get('/api/user-photos/:userId', requireAuth, (req, res) => {
+  const photos = queryAll('SELECT id, photo_url, is_primary FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC, created_at DESC', [req.params.userId]);
+  res.json({ photos });
 });
 
 // ══════════════════════════════════
@@ -114,11 +309,19 @@ app.put('/api/profile', requireAuth, (req, res) => {
 
 app.get('/api/discover', requireAuth, (req, res) => {
   const profiles = queryAll(
-    `SELECT id, name, age, brand, bio, username FROM users
+    `SELECT id, name, age, brand, bio, username, photo_url, location, hobbies, looking_for FROM users
      WHERE id != ? AND id NOT IN (SELECT swiped_id FROM swipes WHERE swiper_id = ?)
      ORDER BY RANDOM() LIMIT 20`,
     [req.session.userId, req.session.userId]
   );
+
+  profiles.forEach(p => {
+    p.photos = queryAll('SELECT id, photo_url, is_primary FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC, created_at DESC', [p.id]);
+    if (!p.photo_url && p.photos.length > 0) {
+      p.photo_url = p.photos[0].photo_url;
+    }
+  });
+
   res.json({ profiles });
 });
 
@@ -147,7 +350,7 @@ app.post('/api/swipe', requireAuth, (req, res) => {
       );
       if (!existingMatch) {
         const me = queryOne('SELECT brand FROM users WHERE id = ?', [req.session.userId]);
-        const them = queryOne('SELECT id, name, age, brand, bio, username FROM users WHERE id = ?', [targetId]);
+        const them = getUserWithPhotos(targetId);
         run('INSERT INTO matches (user1_id, user2_id, brand) VALUES (?, ?, ?)',
           [req.session.userId, targetId, me.brand === them.brand ? me.brand : me.brand + ' × ' + them.brand]);
         matched = true;
@@ -161,20 +364,67 @@ app.post('/api/swipe', requireAuth, (req, res) => {
 app.get('/api/matches', requireAuth, (req, res) => {
   const uid = req.session.userId;
   const matches = queryAll(
-    `SELECT m.*,
+    `SELECT m.id as match_id, m.brand as match_brand_combined, m.created_at as matched_at,
       CASE WHEN m.user1_id = ? THEN u2.id ELSE u1.id END as match_user_id,
       CASE WHEN m.user1_id = ? THEN u2.name ELSE u1.name END as match_name,
       CASE WHEN m.user1_id = ? THEN u2.age ELSE u1.age END as match_age,
       CASE WHEN m.user1_id = ? THEN u2.brand ELSE u1.brand END as match_brand,
-      CASE WHEN m.user1_id = ? THEN u2.bio ELSE u1.bio END as match_bio
+      CASE WHEN m.user1_id = ? THEN u2.bio ELSE u1.bio END as match_bio,
+      CASE WHEN m.user1_id = ? THEN u2.photo_url ELSE u1.photo_url END as match_photo_url,
+      CASE WHEN m.user1_id = ? THEN u2.location ELSE u1.location END as match_location
      FROM matches m
      JOIN users u1 ON m.user1_id = u1.id
      JOIN users u2 ON m.user2_id = u2.id
      WHERE m.user1_id = ? OR m.user2_id = ?
      ORDER BY m.created_at DESC`,
-    [uid, uid, uid, uid, uid, uid, uid]
+    [uid, uid, uid, uid, uid, uid, uid, uid, uid]
   );
+
+  matches.forEach(m => {
+    m.match_photos = queryAll('SELECT photo_url FROM user_photos WHERE user_id = ? ORDER BY is_primary DESC', [m.match_user_id]);
+    if (!m.match_photo_url && m.match_photos.length > 0) {
+      m.match_photo_url = m.match_photos[0].photo_url;
+    }
+    const lastMsg = queryOne('SELECT text, sender_id, created_at FROM messages WHERE match_id = ? ORDER BY id DESC LIMIT 1', [m.match_id]);
+    m.last_message = lastMsg ? lastMsg.text : 'Click to start chatting 🚬';
+  });
+
   res.json({ matches });
+});
+
+// ══════════════════════════════════
+//  CHAT / MESSAGING ROUTES
+// ══════════════════════════════════
+
+app.get('/api/matches/:matchId/messages', requireAuth, (req, res) => {
+  const matchId = req.params.matchId;
+  const uid = req.session.userId;
+
+  const match = queryOne('SELECT * FROM matches WHERE id = ? AND (user1_id = ? OR user2_id = ?)', [matchId, uid, uid]);
+  if (!match) return res.status(404).json({ error: 'Match not found' });
+
+  const messages = queryAll('SELECT id, match_id, sender_id, receiver_id, text, created_at FROM messages WHERE match_id = ? ORDER BY created_at ASC', [matchId]);
+  res.json({ messages });
+});
+
+app.post('/api/matches/:matchId/messages', requireAuth, (req, res) => {
+  const matchId = req.params.matchId;
+  const uid = req.session.userId;
+  const { text } = req.body;
+
+  if (!text || !text.trim()) return res.status(400).json({ error: 'Message cannot be empty' });
+
+  const match = queryOne('SELECT * FROM matches WHERE id = ? AND (user1_id = ? OR user2_id = ?)', [matchId, uid, uid]);
+  if (!match) return res.status(404).json({ error: 'Match not found' });
+
+  const receiverId = match.user1_id === uid ? match.user2_id : match.user1_id;
+
+  run('INSERT INTO messages (match_id, sender_id, receiver_id, text) VALUES (?, ?, ?, ?)',
+    [matchId, uid, receiverId, text.trim()]);
+
+  const newMessage = queryOne('SELECT id, match_id, sender_id, receiver_id, text, created_at FROM messages WHERE match_id = ? ORDER BY id DESC LIMIT 1', [matchId]);
+
+  res.json({ success: true, message: newMessage });
 });
 
 app.get('/api/stats', requireAuth, (req, res) => {
