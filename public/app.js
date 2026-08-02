@@ -28,6 +28,11 @@ let dragCard = null;
 
 
 
+// Photo state
+let signupPhotos = [null, null, null, null, null];
+let viewerProfile = null;
+let viewerPhotoIndex = 0;
+
 // Chat state
 let activeChatMatch = null;
 
@@ -203,6 +208,15 @@ function bindEvents() {
       return;
     }
 
+    // Validate minimum 2 photos uploaded
+    const validPhotos = signupPhotos.filter(p => !!p);
+    if (validPhotos.length < 2) {
+      err.textContent = '⚠️ Minimum 2 profile photos are required!';
+      err.classList.add('show');
+      setTimeout(() => err.classList.remove('show'), 2000);
+      return;
+    }
+
     btn.disabled = true;
     btn.querySelector('.btn-text').style.display = 'none';
     btn.querySelector('.btn-loader').style.display = 'inline-block';
@@ -218,7 +232,8 @@ function bindEvents() {
         bio: $('signupBio').value.trim(),
         location: $('signupLocation')?.value.trim() || 'Connaught Place, Delhi',
         hobbies: $('signupHobbies')?.value.trim() || 'Music 🎵, Coffee ☕, Travel ✈️',
-        looking_for: $('signupLookingFor')?.value || 'Smoke & Chai Buddy ☕🚬'
+        looking_for: $('signupLookingFor')?.value || 'Smoke & Chai Buddy ☕🚬',
+        photos: validPhotos
       });
       currentUser = data.user;
       enterApp();
@@ -288,6 +303,9 @@ function bindEvents() {
     if (isDragging) onDragMove(e.touches[0]);
   }, { passive: true });
   document.addEventListener('touchend', onDragEnd);
+
+  // Bind photo events
+  bindPhotoEvents();
 }
 
 function compressAndResizeImage(file, maxWidth = 1080, quality = 0.85) {
@@ -593,8 +611,22 @@ function renderCards() {
     const matchPct = p.brand === currentUser.brand ? 90 + Math.floor(Math.random() * 10) : 25 + Math.floor(Math.random() * 45);
     const pctClass = matchPct >= 85 ? 'high' : matchPct >= 55 ? 'med' : 'low';
     
-    const avatar = getAvatarHtml(p.name);
-    const photoHtml = `<div class="card-photo">${avatar}</div>`;
+    // Photo or Emoji fallback
+    let photoHtml = '';
+    const hasPhoto = p.photo_url || (p.photos && p.photos.length > 0);
+    if (hasPhoto) {
+      const displayUrl = p.photo_url || p.photos[0].photo_url;
+      const photoCount = (p.photos && p.photos.length) || 1;
+      photoHtml = `
+        <div class="card-photo-wrap">
+          <img src="${displayUrl}" alt="${p.name}">
+          <div class="view-photos-badge">📸 ${photoCount} photo${photoCount > 1 ? 's' : ''}</div>
+        </div>
+      `;
+    } else {
+      const avatar = getAvatarHtml(p.name);
+      photoHtml = `<div class="card-photo">${avatar}</div>`;
+    }
 
     card.innerHTML = `
       <div class="match-pct ${pctClass}">${matchPct}% match</div>
@@ -613,6 +645,18 @@ function renderCards() {
       <div class="stamp nope-stamp">NOPE</div>
       <div class="stamp share-stamp">SHARE 🚬</div>
     `;
+
+    // Click card photo to view full resolution photos in modal
+    if (hasPhoto) {
+      const img = card.querySelector('.card-photo-wrap img');
+      const badge = card.querySelector('.view-photos-badge');
+      const openViewerHandler = (evt) => {
+        evt.stopPropagation();
+        openPhotoViewer(p, 0);
+      };
+      img?.addEventListener('click', openViewerHandler);
+      badge?.addEventListener('click', openViewerHandler);
+    }
 
     if (i > 0) {
       card.style.transform = `scale(${1 - i * 0.05}) translateY(${i * 10}px)`;
@@ -833,9 +877,11 @@ function updateProfile() {
     $('profileLookingFor').textContent = `🎯 ${currentUser.looking_for || 'Smoke & Chai Buddy ☕🚬'}`;
   }
   
-  // Set profile avatar
+  // Set profile avatar (uploaded photo or avatar emoji)
   const avatarElem = $('profileAvatar');
-  avatarElem.innerHTML = getAvatarHtml(currentUser.name);
+  avatarElem.innerHTML = getAvatarHtml(currentUser.name, currentUser.photo_url);
+
+  renderProfilePhotos();
 }
 
 async function loadStats() {

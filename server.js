@@ -99,7 +99,11 @@ app.post('/api/signup', async (req, res) => {
       return res.status(400).json({ error: '⚠️ You must be at least 21 years old to register on Suttinder!' });
     }
 
+    // Enforce minimum 2 photos requirement
     const photoList = (photos && Array.isArray(photos)) ? photos.filter(p => !!p) : (photo_url ? [photo_url] : []);
+    if (photoList.length < 2) {
+      return res.status(400).json({ error: 'Minimum 2 photos are required to create a profile!' });
+    }
 
     const existing = queryOne('SELECT id FROM users WHERE username = ? OR email = ?', [username.toLowerCase(), email.toLowerCase()]);
     if (existing) return res.status(409).json({ error: 'Username or email already taken' });

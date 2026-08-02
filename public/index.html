@@ -122,6 +122,52 @@
               <option value="Work & Smoke Break Networking 💼">💼 Work & Smoke Break Networking</option>
             </select>
           </div>
+          <div class="input-group">
+            <label>Add Profile Photos <span class="mandatory-hint">(Min 2 Required *, Max 5)</span></label>
+            <div class="signup-photo-slots" id="signupPhotoSlots">
+              <!-- Slot 1 (Required) -->
+              <div class="signup-slot required" data-slot="0">
+                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+                <span class="slot-badge required-badge">Photo 1 *</span>
+                <div class="slot-placeholder">+ Upload</div>
+                <img class="slot-img" style="display:none;" alt="Photo 1">
+                <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
+              </div>
+              <!-- Slot 2 (Required) -->
+              <div class="signup-slot required" data-slot="1">
+                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+                <span class="slot-badge required-badge">Photo 2 *</span>
+                <div class="slot-placeholder">+ Upload</div>
+                <img class="slot-img" style="display:none;" alt="Photo 2">
+                <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
+              </div>
+              <!-- Slot 3 (Optional) -->
+              <div class="signup-slot optional" data-slot="2">
+                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+                <span class="slot-badge optional-badge">Photo 3</span>
+                <div class="slot-placeholder">+ Upload</div>
+                <img class="slot-img" style="display:none;" alt="Photo 3">
+                <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
+              </div>
+              <!-- Slot 4 (Optional) -->
+              <div class="signup-slot optional" data-slot="3">
+                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+                <span class="slot-badge optional-badge">Photo 4</span>
+                <div class="slot-placeholder">+ Upload</div>
+                <img class="slot-img" style="display:none;" alt="Photo 4">
+                <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
+              </div>
+              <!-- Slot 5 (Optional) -->
+              <div class="signup-slot optional" data-slot="4">
+                <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
+                <span class="slot-badge optional-badge">Photo 5</span>
+                <div class="slot-placeholder">+ Upload</div>
+                <img class="slot-img" style="display:none;" alt="Photo 5">
+                <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
+              </div>
+            </div>
+            <p class="photo-requirement-tip">⚡ Minimum 2 photos required to create your profile.</p>
+          </div>
           <div class="input-group checkbox-group" style="display:flex; align-items:flex-start; gap:8px; margin:12px 0 6px 0; text-align:left;">
             <input type="checkbox" id="signupTerms" required style="width:18px; height:18px; accent-color:var(--brand-orange); cursor:pointer; margin-top:2px;">
             <label for="signupTerms" style="font-size:0.82rem; color:var(--text-muted); cursor:pointer; line-height:1.3;">
@@ -200,6 +246,19 @@
         <div class="stat-card"><div class="stat-num" id="statShared">0</div><div class="stat-label">Shared</div></div>
       </div>
       <div class="profile-section">
+        <div class="section-title-wrap">
+          <h4>Your Photos 📸</h4>
+          <label for="profilePhotoInput" class="btn-upload-sm">+ Upload</label>
+          <input type="file" id="profilePhotoInput" accept="image/*" style="display:none;">
+        </div>
+        <div class="photo-gallery-grid" id="profilePhotoGallery">
+          <div class="photo-card add-photo-card" id="btnAddProfilePhoto">
+            <span class="plus-icon">+</span>
+            <span>Add Photo</span>
+          </div>
+        </div>
+      </div>
+      <div class="profile-section">
         <h4>Your Bio</h4>
         <p id="profileBio">—</p>
       </div>
@@ -233,6 +292,31 @@
   </div>
 
 
+
+  <!-- ═══ PHOTO VIEWER MODAL ═══ -->
+  <div class="photo-viewer-overlay" id="photoViewerOverlay">
+    <div class="photo-viewer-header">
+      <button class="btn-close-viewer" id="btnClosePhotoViewer">✕</button>
+      <div class="photo-viewer-title" id="photoViewerName">Name, Age</div>
+      <div class="photo-counter" id="photoViewerCounter">1 / 1</div>
+    </div>
+    <div class="photo-viewer-body">
+      <button class="viewer-nav-btn prev" id="btnPrevPhoto">‹</button>
+      <img src="" alt="Photo" class="photo-viewer-img" id="photoViewerImg">
+      <button class="viewer-nav-btn next" id="btnNextPhoto">›</button>
+    </div>
+    <div class="photo-viewer-footer">
+      <div class="photo-user-details">
+        <div class="photo-user-brand" id="photoViewerBrand">🚬 Brand</div>
+        <div class="photo-user-bio" id="photoViewerBio">Bio text...</div>
+      </div>
+      <div class="photo-viewer-actions" id="photoViewerActions">
+        <button class="btn btn-icon nope" id="btnViewerNope" title="Pass">✕</button>
+        <button class="btn btn-icon super" id="btnViewerShare" title="Share a Sutti">🚬</button>
+        <button class="btn btn-icon like" id="btnViewerLike" title="Like">♥</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ═══ CHAT MODAL ═══ -->
   <div class="chat-overlay" id="chatOverlay">
