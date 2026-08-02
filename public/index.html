@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Suttinder - Match with smokers who share your brand. Swipe, match, and share a smoke.">
+  <title>Suttinder — Match on Your Brand 🚬</title>
+  <link rel="stylesheet" href="index.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚬</text></svg>">
+</head>
+<body>
+
+  <!-- Ambient BG -->
+  <div class="ambient">
+    <div class="orb"></div><div class="orb"></div><div class="orb"></div>
+  </div>
+  <div class="smoke-container" id="smokeContainer"></div>
+
+  <div class="app">
+
+    <!-- ═══ SPLASH ═══ -->
+    <div class="screen active" id="splash">
+      <img src="images/logo.png" alt="Suttinder" class="logo-img">
+      <h1>Suttinder</h1>
+      <p class="tagline">Match with smokers who share your brand. Swipe right, light up together. 🔥</p>
+      <button class="btn btn-primary" id="btnGoLogin">Login</button>
+      <button class="btn btn-outline btn-sm" id="btnGoSignup" style="margin-top:8px;">Create Account →</button>
+    </div>
+
+    <!-- ═══ LOGIN ═══ -->
+    <div class="screen" id="login">
+      <div class="auth-container">
+        <button class="auth-back" id="loginBack">←</button>
+        <div class="auth-header">
+          <img src="images/logo.png" alt="Suttinder" class="auth-logo">
+          <h2>Welcome Back 🔥</h2>
+          <p>Login to find your smoking buddy</p>
+        </div>
+        <form id="loginForm" class="auth-form">
+          <div class="input-group">
+            <label for="loginUser">Username or Email</label>
+            <input type="text" id="loginUser" placeholder="your_username" autocomplete="username" required>
+          </div>
+          <div class="input-group">
+            <label for="loginPass">Password</label>
+            <div class="pass-wrap">
+              <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password" required>
+              <button type="button" class="pass-toggle" data-target="loginPass">👁</button>
+            </div>
+          </div>
+          <div class="auth-error" id="loginError"></div>
+          <button type="submit" class="btn btn-primary" id="loginBtn">
+            <span class="btn-text">Login</span>
+            <span class="btn-loader" style="display:none;">⏳</span>
+          </button>
+        </form>
+        <div class="auth-footer">
+          <p>Don't have an account? <a href="#" id="loginToSignup">Sign Up</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SIGNUP ═══ -->
+    <div class="screen" id="signup">
+      <div class="auth-container">
+        <button class="auth-back" id="signupBack">←</button>
+        <div class="auth-header">
+          <img src="images/logo.png" alt="Suttinder" class="auth-logo">
+          <h2>Join Suttinder 🚬</h2>
+          <p>Create your profile and start matching</p>
+        </div>
+        <form id="signupForm" class="auth-form">
+          <div class="form-row">
+            <div class="input-group">
+              <label for="signupName">Display Name</label>
+              <input type="text" id="signupName" placeholder="Rahul" maxlength="20" required>
+            </div>
+            <div class="input-group">
+              <label for="signupAge">Age</label>
+              <input type="number" id="signupAge" placeholder="21" min="18" max="99" required>
+            </div>
+          </div>
+          <div class="input-group">
+            <label for="signupUsername">Username</label>
+            <input type="text" id="signupUsername" placeholder="rahul_smokey" maxlength="20" autocomplete="username" required>
+          </div>
+          <div class="input-group">
+            <label for="signupEmail">Email</label>
+            <input type="email" id="signupEmail" placeholder="you@email.com" autocomplete="email" required>
+          </div>
+          <div class="input-group">
+            <label for="signupPass">Password</label>
+            <div class="pass-wrap">
+              <input type="password" id="signupPass" placeholder="Min 6 characters" minlength="6" autocomplete="new-password" required>
+              <button type="button" class="pass-toggle" data-target="signupPass">👁</button>
+            </div>
+          </div>
+          <div class="input-group">
+            <label>Pick Your Brand</label>
+            <div class="brand-grid" id="brandGrid"></div>
+          </div>
+          <div class="input-group">
+            <label for="signupBio">One-liner Bio</label>
+            <input type="text" id="signupBio" placeholder="Chai + sutti = peace ☕" maxlength="60">
+          </div>
+          <div class="auth-error" id="signupError"></div>
+          <button type="submit" class="btn btn-primary" id="signupBtn">
+            <span class="btn-text">Create Account 🔥</span>
+            <span class="btn-loader" style="display:none;">⏳</span>
+          </button>
+        </form>
+        <div class="auth-footer">
+          <p>Already have an account? <a href="#" id="signupToLogin">Login</a></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SWIPE ═══ -->
+    <div class="screen" id="swipe">
+      <div class="header">
+        <span class="logo-sm">Suttinder</span>
+        <div class="header-icons">
+          <button id="btnFilter" title="Leaderboard">🏆</button>
+          <button id="btnGoMatches" class="has-badge" title="Matches">💬</button>
+        </div>
+      </div>
+      <div class="card-stack" id="cardStack"></div>
+      <div class="actions">
+        <button class="btn btn-icon nope" id="btnNope" title="Pass">✕</button>
+        <button class="btn btn-icon super" id="btnShare" title="Share a Sutti">🚬</button>
+        <button class="btn btn-icon like" id="btnLike" title="Like">♥</button>
+      </div>
+      <nav class="nav">
+        <button class="active" data-tab="swipe">🔥<span>Discover</span></button>
+        <button data-tab="matches">💬<span>Matches</span></button>
+        <button data-tab="profile">👤<span>Profile</span></button>
+      </nav>
+    </div>
+
+    <!-- ═══ MATCHES ═══ -->
+    <div class="screen" id="matches">
+      <div class="header">
+        <span class="logo-sm">Matches</span>
+        <div class="header-icons">
+          <button data-tab="swipe">🔥</button>
+        </div>
+      </div>
+      <div class="matches-list" id="matchesList">
+        <div class="no-matches"><div class="no-icon">💨</div><p>No matches yet. Keep swiping!</p></div>
+      </div>
+      <nav class="nav">
+        <button data-tab="swipe">🔥<span>Discover</span></button>
+        <button class="active" data-tab="matches">💬<span>Matches</span></button>
+        <button data-tab="profile">👤<span>Profile</span></button>
+      </nav>
+    </div>
+
+    <!-- ═══ PROFILE ═══ -->
+    <div class="screen" id="profile">
+      <div class="header">
+        <span class="logo-sm">Profile</span>
+        <div class="header-icons">
+          <button data-tab="swipe">🔥</button>
+        </div>
+      </div>
+      <div class="profile-header">
+        <div class="avatar" id="profileAvatar">🧑</div>
+        <h3 id="profileName">You</h3>
+        <p id="profileBrand">—</p>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-num" id="statLikes">0</div><div class="stat-label">Likes</div></div>
+        <div class="stat-card"><div class="stat-num" id="statMatches">0</div><div class="stat-label">Matches</div></div>
+        <div class="stat-card"><div class="stat-num" id="statShared">0</div><div class="stat-label">Shared</div></div>
+      </div>
+      <div class="profile-section">
+        <h4>Your Bio</h4>
+        <p id="profileBio">—</p>
+      </div>
+      <div class="profile-section">
+        <h4>Favourite Brand</h4>
+        <p id="profileFavBrand">—</p>
+      </div>
+      <div class="leaderboard-section profile-section" id="leaderboardSection" style="display:none;">
+        <h4>🏆 Brand Leaderboard</h4>
+        <div id="leaderboardList"></div>
+      </div>
+      <button class="btn btn-outline btn-sm" id="btnLogout" style="margin-top:auto;">Logout</button>
+      <nav class="nav">
+        <button data-tab="swipe">🔥<span>Discover</span></button>
+        <button data-tab="matches">💬<span>Matches</span></button>
+        <button class="active" data-tab="profile">👤<span>Profile</span></button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ═══ MATCH MODAL ═══ -->
+  <div class="match-overlay" id="matchOverlay">
+    <h2>It's a Match! 🔥</h2>
+    <div class="match-avatars">
+      <div class="match-avatar-circle" id="matchYouAvatar">🧑</div>
+      <span class="heart">❤️‍🔥</span>
+      <div class="match-avatar-circle" id="matchThemAvatar">🧑</div>
+    </div>
+    <p id="matchMsg">You both smoke the same brand!</p>
+    <div class="match-brand" id="matchBrandBadge">🚬 —</div>
+    <div class="match-btns">
+      <button class="btn btn-primary btn-sm" id="btnSendSutti">Share a Sutti 🚬</button>
+      <button class="btn btn-outline btn-sm" id="btnKeepSwiping">Keep Swiping</button>
+    </div>
+  </div>
+
+  <!-- ═══ SHARE MODAL ═══ -->
+  <div class="share-overlay" id="shareOverlay">
+    <h3>Share a Sutti 🚬</h3>
+    <p>Let them know you're down for a smoke break!</p>
+    <div class="share-options">
+      <div class="share-option" data-share="whatsapp"><div class="share-icon">💚</div><span>WhatsApp</span></div>
+      <div class="share-option" data-share="instagram"><div class="share-icon">📸</div><span>Instagram</span></div>
+      <div class="share-option" data-share="copy"><div class="share-icon">📋</div><span>Copy Link</span></div>
+    </div>
+    <button class="btn btn-outline btn-sm" id="btnCloseShare" style="margin-top:12px;">Close</button>
+  </div>
+
+  <!-- ═══ LEADERBOARD MODAL ═══ -->
+  <div class="share-overlay" id="leaderboardOverlay">
+    <h3>🏆 Brand Leaderboard</h3>
+    <p>Most popular brands on Suttinder</p>
+    <div class="leaderboard-cards" id="leaderboardCards"></div>
+    <p class="leaderboard-total" id="leaderboardTotal"></p>
+    <button class="btn btn-outline btn-sm" id="btnCloseLeaderboard" style="margin-top:12px;">Close</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
