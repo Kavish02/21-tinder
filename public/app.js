@@ -357,13 +357,6 @@ function bindPhotoEvents() {
     const img = slot.querySelector('.slot-img');
     const removeBtn = slot.querySelector('.slot-remove-btn');
 
-    fileInput.addEventListener('click', e => e.stopPropagation());
-
-    slot.addEventListener('click', e => {
-      if (e.target === removeBtn || e.target === fileInput) return;
-      fileInput.click();
-    });
-
     fileInput.addEventListener('change', async e => {
       const file = e.target.files[0];
       if (!file) return;
@@ -383,6 +376,7 @@ function bindPhotoEvents() {
     });
 
     removeBtn.addEventListener('click', e => {
+      e.preventDefault();
       e.stopPropagation();
       signupPhotos[slotIdx] = null;
       fileInput.value = '';
@@ -503,12 +497,12 @@ function renderProfilePhotos() {
     gallery.appendChild(card);
   });
 
-  // Show "Add Photo" card if fewer than 5 photos
+  // Show "Add Photo" label card if fewer than 5 photos
   if (photos.length < 5) {
-    const addCard = document.createElement('div');
+    const addCard = document.createElement('label');
+    addCard.htmlFor = 'profilePhotoInput';
     addCard.className = 'photo-card add-photo-card';
     addCard.innerHTML = `<span class="plus-icon">+</span><span>Add Photo (${photos.length}/5)</span>`;
-    addCard.addEventListener('click', () => $('profilePhotoInput').click());
     gallery.appendChild(addCard);
   }
 }

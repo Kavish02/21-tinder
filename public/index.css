@@ -359,6 +359,7 @@ body {
   border-radius: 8px;
   z-index: 2;
   text-transform: uppercase;
+  pointer-events: none;
 }
 
 .slot-badge.required-badge { background: var(--accent); color: #000; }

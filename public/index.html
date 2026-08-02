@@ -126,45 +126,45 @@
             <label>Add Profile Photos <span class="mandatory-hint">(Min 2 Required *, Max 5)</span></label>
             <div class="signup-photo-slots" id="signupPhotoSlots">
               <!-- Slot 1 (Required) -->
-              <div class="signup-slot required" data-slot="0">
+              <label class="signup-slot required" data-slot="0">
                 <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
                 <span class="slot-badge required-badge">Photo 1 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 1">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </div>
+              </label>
               <!-- Slot 2 (Required) -->
-              <div class="signup-slot required" data-slot="1">
+              <label class="signup-slot required" data-slot="1">
                 <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
                 <span class="slot-badge required-badge">Photo 2 *</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 2">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </div>
+              </label>
               <!-- Slot 3 (Optional) -->
-              <div class="signup-slot optional" data-slot="2">
+              <label class="signup-slot optional" data-slot="2">
                 <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
                 <span class="slot-badge optional-badge">Photo 3</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 3">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </div>
+              </label>
               <!-- Slot 4 (Optional) -->
-              <div class="signup-slot optional" data-slot="3">
+              <label class="signup-slot optional" data-slot="3">
                 <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
                 <span class="slot-badge optional-badge">Photo 4</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 4">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </div>
+              </label>
               <!-- Slot 5 (Optional) -->
-              <div class="signup-slot optional" data-slot="4">
+              <label class="signup-slot optional" data-slot="4">
                 <input type="file" class="signup-file-input" accept="image/*" style="display:none;">
                 <span class="slot-badge optional-badge">Photo 5</span>
                 <div class="slot-placeholder">+ Upload</div>
                 <img class="slot-img" style="display:none;" alt="Photo 5">
                 <button type="button" class="slot-remove-btn" style="display:none;">✕</button>
-              </div>
+              </label>
             </div>
             <p class="photo-requirement-tip">⚡ Minimum 2 photos required to create your profile.</p>
           </div>
@@ -252,10 +252,10 @@
           <input type="file" id="profilePhotoInput" accept="image/*" style="display:none;">
         </div>
         <div class="photo-gallery-grid" id="profilePhotoGallery">
-          <div class="photo-card add-photo-card" id="btnAddProfilePhoto">
+          <label for="profilePhotoInput" class="photo-card add-photo-card" id="btnAddProfilePhoto">
             <span class="plus-icon">+</span>
             <span>Add Photo</span>
-          </div>
+          </label>
         </div>
       </div>
       <div class="profile-section">
